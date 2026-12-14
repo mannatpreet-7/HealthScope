@@ -1,44 +1,58 @@
 # HealthScope — Healthcare Analytics & Prediction
 
-An end-to-end, portfolio-ready healthcare analytics app. HealthScope cleans a public
-diabetes dataset, explores it interactively, trains and compares two classifiers, and
-exposes a patient risk calculator with probability scores — built with **Python,
-Streamlit, Pandas, Plotly and Scikit-learn**.
+An end-to-end healthcare analytics workspace: clean and explore a cohort, train and
+compare two classifiers, estimate individual risk, and **analyse or score your own CSV**.
+Built with **Python, Streamlit, Pandas, Plotly and Scikit-learn**.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-0F766E?style=flat-square)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.49%2B-0F766E?style=flat-square)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-1.4%2B-0F766E?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-0F766E?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.10%2B-2563EB?style=flat-square)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.49%2B-2563EB?style=flat-square)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.4%2B-2563EB?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)
+
+> **Research and education only.** This is not a medical device and must not be used for
+> diagnosis or treatment decisions.
 
 ---
 
-## Overview
+## What's inside
 
-HealthScope is a single Streamlit application organised into five pages:
+HealthScope is a single Streamlit application organised into six pages:
 
 | Page | What it does |
 | --- | --- |
-| **Overview** | Cohort KPIs, class balance, glucose distribution and key insights |
-| **Data explorer** | Distributions, correlation matrix, risk-factor bands and a data-quality report |
-| **Model performance** | Test-set and cross-validated metrics, confusion matrices, ROC curves and feature importance |
-| **Prediction** | Interactive form that returns a probability score, a risk band and an explanation |
+| **Overview** | Cohort KPIs, class balance, glucose distribution and headline insights |
+| **Data explorer** | Distributions, correlations, risk-factor bands and a data-quality report |
+| **Model performance** | Test-set and cross-validated metrics, confusion matrices, ROC and feature importance |
+| **Prediction** | Single-patient risk calculator **and batch CSV scoring** |
+| **Dataset** | Inspect the active cohort, upload your own data, download a template |
 | **About** | Methodology, leakage prevention, limitations and the medical disclaimer |
 
-The design goal is a calm, clinical interface — a single teal accent, slate neutrals and
-no decoration — rather than a generic dashboard template. Pages are deep-linkable, e.g.
+The interface is a flat, research-grade design system — off-white surfaces, deep-navy
+ink and a single medical-blue accent — with grouped navigation and consistent KPI cards,
+charts and tables across every page. Deep links still work, e.g.
 `http://localhost:8501/?page=Prediction`.
 
 ---
 
-## Screenshots
+## Bring your own data
 
-| Overview | Data explorer |
-| --- | --- |
-| ![Overview](docs/overview.png) | ![Data explorer](docs/data-explorer.png) |
+Open **Dataset → Upload your records** and drop in a `.csv` or `.tsv` file.
 
-| Model performance | Prediction |
-| --- | --- |
-| ![Model performance](docs/model-performance.png) | ![Prediction](docs/prediction.png) |
+- Column names are matched **case- and punctuation-insensitively**, so `Blood Pressure`,
+  `blood_pressure` and `BP` all map to the same measurement. Anything unrecognised can be
+  mapped manually.
+- The eight measurements are required; the **Outcome column is optional**. Without it the
+  app still explores the cohort and scores records using the bundled model, but cannot
+  train or evaluate a model on your data.
+- Outcomes may be `0/1`, `yes/no`, `true/false` or two distinct values; they are
+  normalised automatically.
+- Uploaded data goes through the **same cleaning and leak-free pipeline** as the bundled
+  sample: impossible zeros become missing, non-numeric entries become missing, duplicates
+  are dropped.
+- A one-click **CSV template** is available on the same page.
+
+Every view — explorer, metrics, prediction — updates to the active dataset, and the
+sidebar keeps a visible note of what the model was trained on.
 
 ---
 
@@ -107,34 +121,39 @@ These choices are the difference between an honest model and one that only looks
 
 ```
 healthscope/
-├── app.py                    # Streamlit entry point (navigation + data/model loading)
+├── app.py                    # entry point: navigation, dataset state, model loading
 ├── requirements.txt
+├── Dockerfile                # run on any always-on host
 ├── README.md
 ├── LICENSE
-├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── keepalive.yml     # optional best-effort ping (see "Sleeping app" below)
 ├── .streamlit/
 │   └── config.toml           # theme
-├── docs/                     # screenshots used in this README
+├── docs/                     # screenshots
 ├── assets/
-│   └── styles.css            # minimal custom CSS
+│   └── styles.css            # design system
 ├── data/
 │   └── diabetes.csv          # bundled dataset (768 rows)
 ├── scripts/
 │   └── smoke_test.py         # headless test that renders every page
 └── src/
-    ├── config.py             # schema, labels, units, disclaimer copy
-    ├── theme.py              # palette + Plotly styling helpers
+    ├── config.py             # schema, labels, units, navigation, upload aliases
+    ├── theme.py              # palette + Plotly styling
     ├── data_loader.py        # local → remote → synthetic loading
     ├── preprocessing.py      # domain cleaning + leak-free pipelines
+    ├── dataset.py            # upload parsing, schema matching, dataset types
     ├── eda.py                # exploratory figures
     ├── modeling.py           # training, cross-validation, evaluation
     ├── insights.py           # derived statistics + written insights
-    ├── ui.py                 # small Streamlit building blocks
+    ├── ui.py                 # design-system building blocks
     └── views/
         ├── overview.py
         ├── explorer.py
         ├── performance.py
         ├── predict.py
+        ├── dataset.py        # upload / manage data
         └── about.py
 ```
 
@@ -167,6 +186,54 @@ Renders every page (and submits the prediction form) headlessly, failing on any 
 ```bash
 python scripts/smoke_test.py
 ```
+
+---
+
+## Deployment, and why the app "goes to sleep"
+
+If you open the deployed site after a quiet spell you may see:
+
+> **Zzzz. This app has gone to sleep due to inactivity.**
+
+**This is Streamlit Community Cloud, not a bug in the app.** Its free tier
+**hibernates any app with no traffic for 12 hours** to conserve shared resources. What that
+means in practice:
+
+- There is **no setting and no paid Community Cloud plan** that disables hibernation.
+- **Anyone** who can view the app can wake it — the page shows a *“Yes, get this app back
+  up!”* button — and a cold start then takes roughly 30–60 seconds.
+- GitHub commits **reset the timer only while the app is awake**; they do **not** wake an
+  app that is already asleep.
+- A scheduled HTTP ping can sometimes keep an awake app awake, but it is **not reliable**
+  and Streamlit may treat it as abuse. Treat it as best-effort only — a workflow is
+  included at `.github/workflows/keepalive.yml` (set a `HEALTHSCOPE_URL` repository
+  variable to enable it).
+
+### The reliable fix: host somewhere that stays running
+
+HealthScope is a standard Streamlit app, so any container host works. A `Dockerfile` is
+included:
+
+```bash
+docker build -t healthscope .
+docker run -p 8501:8501 healthscope
+```
+
+Options that keep the process warm:
+
+| Host | How to stay always-on |
+| --- | --- |
+| **Google Cloud Run** | Deploy the image with `--min-instances=1` |
+| **Fly.io** | Keep at least one machine running (`min_machines_running = 1`) |
+| **Render / Railway** | Paid instance type (free tiers sleep) |
+| **Any small VPS** | Run the Docker image behind a reverse proxy |
+
+If the project is educational or non-profit, Streamlit also has a
+[*“good for the world”*](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app)
+programme that can adjust settings for qualifying apps.
+
+> Note: Hugging Face Spaces also sleeps (after ~48h), and Render's free web services sleep
+> after ~15 minutes — so those are not fixes, just different timers.
 
 ---
 

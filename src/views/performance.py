@@ -12,7 +12,7 @@ from src.modeling import Experiment, metrics_table
 from src.theme import DANGER, GRID, MUTED, PRIMARY, style_fig
 
 _MODEL_COLORS = {0: PRIMARY, 1: DANGER}
-_FILLS = {0: "rgba(15, 118, 110, 0.08)", 1: "rgba(225, 29, 72, 0.07)"}
+_FILLS = {0: "rgba(37, 99, 235, 0.07)", 1: "rgba(229, 72, 77, 0.06)"}
 
 
 def _metrics_bar(table: pd.DataFrame) -> go.Figure:
@@ -84,12 +84,38 @@ def _roc_figure(experiment: Experiment) -> go.Figure:
     )
 
 
-def render(experiment: Experiment) -> None:
-    ui.page_header(
+def render(ctx) -> None:
+    ui.masthead(
         "Model performance",
-        "Two models, six metrics, compared on a held-out test set and with cross-validation.",
-        eyebrow="Model evaluation",
+        "Two models, six metrics, compared on a held-out test set and with "
+        "cross-validation.",
+        eyebrow="Modelling",
     )
+
+    experiment = ctx.experiment
+    if experiment is None:
+        ui.empty(
+            "No model available",
+            "Training needs an outcome column with two classes. Upload a labelled "
+            "cohort, or switch back to the bundled sample.",
+            hint="Dataset → upload a CSV with an Outcome column",
+        )
+        if not ctx.dataset.has_target:
+            ui.callout(
+                "Scoring still works: the Prediction page uses the bundled model to "
+                "score individual patients or an uploaded CSV.",
+                "info",
+            )
+        return
+
+    if not ctx.model_from_dataset:
+        ui.callout(
+            f"This cohort has no usable outcome column, so these models are trained on "
+            f"the bundled sample (<b>{ctx.model_source}</b>).",
+            "info",
+            title="Model source",
+        )
+
     p = experiment.params
     st.caption(
         f"Stratified split {experiment.n_train} train / {experiment.n_test} test · "
@@ -97,29 +123,30 @@ def render(experiment: Experiment) -> None:
         "preprocessing fitted on training data only."
     )
 
-    ui.note(
+    ui.callout(
         "<b>Two complementary models.</b> Logistic regression is a transparent linear "
-        "baseline whose coefficients show the direction of each effect. The random forest "
-        "captures non-linear interactions and provides impurity-based feature importance. "
-        "Because the classes are imbalanced, read recall and F1 alongside accuracy."
+        "baseline whose coefficients show the direction of each effect. The random "
+        "forest captures non-linear interactions and gives impurity-based importance. "
+        "Because the classes are imbalanced, read recall and F1 alongside accuracy.",
+        "info",
     )
 
-    tab_metrics, tab_cv, tab_cm, tab_roc, tab_imp = st.tabs(
+    tabs = st.tabs(
         ["Metrics", "Cross-validation", "Confusion matrix", "ROC curves", "Feature importance"]
     )
 
-    with tab_metrics:
+    with tabs[0]:
         table = metrics_table(experiment, use_cv=False)
         c1, c2 = st.columns([1, 1.25], gap="large")
         with c1:
             ui.section("Test-set metrics")
-            st.dataframe(_formatted(table), width="stretch")
+            ui.table(ui.metric_table(table), hide_index=False)
         with c2:
             ui.section("Metric comparison")
             ui.chart(_metrics_bar(table), key="perf-metrics")
         _best_model_note(table)
 
-    with tab_cv:
+    with tabs[1]:
         ui.section(
             "5-fold cross-validation",
             "Preprocessing is refit inside every fold, so these scores are leakage-free.",
@@ -127,12 +154,12 @@ def render(experiment: Experiment) -> None:
         table_cv = metrics_table(experiment, use_cv=True)
         c1, c2 = st.columns([1, 1.25], gap="large")
         with c1:
-            st.dataframe(_formatted(table_cv), width="stretch")
+            ui.table(ui.metric_table(table_cv), hide_index=False)
         with c2:
             ui.chart(_metrics_bar(table_cv), key="perf-cv")
         _best_model_note(table_cv)
 
-    with tab_cm:
+    with tabs[2]:
         cols = st.columns(2, gap="large")
         for col, (name, bundle) in zip(cols, experiment.bundles.items()):
             with col:
@@ -148,7 +175,7 @@ def render(experiment: Experiment) -> None:
             "costly error, which is why recall matters alongside accuracy."
         )
 
-    with tab_roc:
+    with tabs[3]:
         ui.section("ROC curves", "The closer to the top-left corner, the better the separation.")
         c1, c2 = st.columns([1.3, 1], gap="large")
         with c1:
@@ -159,15 +186,12 @@ def render(experiment: Experiment) -> None:
                 "- The diagonal is random guessing (AUC = 0.50).\n"
                 "- ROC-AUC is the probability that the model ranks a random positive case "
                 "above a random negative case.\n"
-                "- It is threshold-independent, so it complements accuracy/F1."
+                "- It is threshold-independent, so it complements accuracy and F1."
             )
             aucs = {name: b.metrics["ROC-AUC"] for name, b in experiment.bundles.items()}
-            st.dataframe(
-                pd.Series(aucs, name="ROC-AUC").round(3).to_frame(),
-                width="stretch",
-            )
+            ui.table(pd.Series(aucs, name="ROC-AUC").round(3).to_frame(), hide_index=False)
 
-    with tab_imp:
+    with tabs[4]:
         model_name = st.selectbox("Model", list(experiment.bundles), key="imp-model")
         bundle = experiment.bundles[model_name]
         ui.section("Global feature importance")
@@ -177,8 +201,8 @@ def render(experiment: Experiment) -> None:
         )
         if bundle.importance_signed:
             st.caption(
-                "Sign is meaningful: teal features push the prediction toward diabetes, "
-                "rose features push away from it (log-odds per standard deviation)."
+                "Sign is meaningful: blue features push the prediction toward diabetes, "
+                "red features push away from it (log-odds per standard deviation)."
             )
         else:
             st.caption(
@@ -187,25 +211,17 @@ def render(experiment: Experiment) -> None:
             )
         important = bundle.importance.copy()
         important.index = [FEATURE_LABELS.get(i, i) for i in important.index]
-        st.dataframe(
+        ui.table(
             important.sort_values(ascending=False, key=abs).round(4).to_frame(
                 "Coefficient" if bundle.importance_signed else "Importance"
             ),
-            width="stretch",
+            hide_index=False,
         )
 
 
-def _formatted(table: pd.DataFrame):
-    """Render metric tables with a consistent three-decimal format."""
-    return table.style.format("{:.3f}")
-
-
 def _best_model_note(table: pd.DataFrame) -> None:
-    # rows are metrics, columns are models -> pick the best model per metric
     winners = table.idxmax(axis=1).to_dict()
-    roc_winner = winners.get("ROC-AUC")
-    f1_winner = winners.get("F1-score")
     st.caption(
-        f"Highest ROC-AUC: **{roc_winner}** · Highest F1-score: **{f1_winner}** "
-        f"(of {', '.join(table.columns)})."
+        f"Highest ROC-AUC: **{winners.get('ROC-AUC')}** · Highest F1-score: "
+        f"**{winners.get('F1-score')}** (of {', '.join(table.columns)})."
     )

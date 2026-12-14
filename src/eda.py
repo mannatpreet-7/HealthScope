@@ -127,9 +127,9 @@ def box_by_outcome(df: pd.DataFrame, column: str, *, height: int = 340) -> go.Fi
                 name=CLASS_NAMES.get(int(cls), str(cls)),
                 marker_color=CLASS_COLORS.get(int(cls), PRIMARY),
                 line_color=CLASS_COLORS.get(int(cls), PRIMARY),
-                fillcolor="rgba(15,118,110,0.12)"
+                fillcolor="rgba(37,99,235,0.12)"
                 if int(cls) == 0
-                else "rgba(225,29,72,0.12)",
+                else "rgba(229,72,77,0.12)",
                 boxpoints="outliers",
                 marker=dict(size=4, opacity=0.6),
                 hovertemplate="%{y}<extra></extra>",
@@ -274,7 +274,7 @@ def confusion_figure(
             z=cm,
             x=list(labels),
             y=list(labels),
-            colorscale=[[0.0, "#F0FDFA"], [1.0, "#5EEAD4"]],
+            colorscale=[[0.0, "#EFF6FF"], [1.0, "#3B82F6"]],
             showscale=False,
             text=text,
             texttemplate="%{text}",

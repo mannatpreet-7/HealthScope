@@ -1,7 +1,7 @@
 """Headless smoke test that visits every page and reports exceptions.
 
 Uses Streamlit's official :class:`AppTest` harness, so it exercises the real
-script including model training and the prediction form.
+script including model training, the prediction form and the upload page.
 
 Usage::
 
@@ -10,12 +10,15 @@ Usage::
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-from streamlit.testing.v1 import AppTest
-
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ["Overview", "Data explorer", "Model performance", "Prediction", "About"]
+sys.path.insert(0, str(ROOT))
+
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+from src.config import PAGES  # noqa: E402
 
 
 def main() -> int:
@@ -32,10 +35,10 @@ def main() -> int:
         if app.exception:
             failures.append((page, str(app.exception[0].value)))
 
-    # Exercise the prediction form: submit, then re-render.
+    # Exercise the prediction form: fill and submit, then re-render.
     app.sidebar.radio[0].set_value("Prediction").run()
-    if app.button:
-        app.button[0].click().run()
+    if app.form_submit_button:
+        app.form_submit_button[0].click().run()
         if app.exception:
             failures.append(("Prediction (submitted)", str(app.exception[0].value)))
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 APP_NAME = "HealthScope"
 APP_TAGLINE = "Healthcare analytics & diabetes risk prediction"
+APP_VERSION = "2.0"
 
 DATASET_NAME = "Pima Indians Diabetes Database"
 DATASET_SOURCE = "UCI Machine Learning Repository / NIDDK"
@@ -64,8 +65,89 @@ FEATURE_HELP = {
     "Age": "Age in years.",
 }
 
+# --- Navigation ------------------------------------------------------------
+# A single ordered list drives the sidebar; NAV_GROUPS adds section headings
+# and the matching order is used for the "prev / next" footer links.
+NAV_GROUPS = [
+    ("Analyse", ["Overview", "Data explorer"]),
+    ("Modelling", ["Model performance", "Prediction"]),
+    ("Data", ["Dataset"]),
+    ("Reference", ["About"]),
+]
+PAGES = [page for _, pages in NAV_GROUPS for page in pages]
+
+PAGE_BLURB = {
+    "Overview": "Cohort summary and headline results.",
+    "Data explorer": "Distributions, correlations and data quality.",
+    "Model performance": "Metrics, validation and feature importance.",
+    "Prediction": "Estimate individual and batch diabetes risk.",
+    "Dataset": "Inspect the active cohort or upload your own.",
+    "About": "Methodology, limitations and disclaimer.",
+}
+
+
+def page_group(page: str) -> str:
+    """Return the sidebar group a page belongs to."""
+    for group, pages in NAV_GROUPS:
+        if page in pages:
+            return group
+    return "Workspace"
+
+
+# --- Upload column matching ------------------------------------------------
+# Used to auto-map an uploaded CSV onto the canonical schema. Matching is
+# case- and punctuation-insensitive, so "Blood Pressure" == "blood_pressure".
+COLUMN_ALIASES: dict[str, list[str]] = {
+    "Pregnancies": ["pregnancies", "pregnancy", "preg", "numpregnancies", "timespregnant"],
+    "Glucose": [
+        "glucose",
+        "plasmaglucose",
+        "glucoseconcentration",
+        "bloodglucose",
+        "fastingglucose",
+        "glucose2hour",
+    ],
+    "BloodPressure": [
+        "bloodpressure",
+        "bp",
+        "diastolicbp",
+        "diastolicbloodpressure",
+        "diastolicpressure",
+        "pressure",
+    ],
+    "SkinThickness": [
+        "skinthickness",
+        "tricepsskinfold",
+        "tricepsskinfoldthickness",
+        "skinfold",
+        "skinfoldthickness",
+    ],
+    "Insulin": ["insulin", "seruminsulin", "insulin2hour", "insulinu"],
+    "BMI": ["bmi", "bodymassindex", "massindex", "bodymass"],
+    "DiabetesPedigreeFunction": [
+        "diabetespedigreefunction",
+        "diabetespedigree",
+        "pedigree",
+        "pedigreefunction",
+        "dpf",
+    ],
+    "Age": ["age", "ageyears", "years", "yearsold"],
+}
+
+TARGET_ALIASES = [
+    "outcome",
+    "target",
+    "label",
+    "diabetes",
+    "diabetesoutcome",
+    "class",
+    "result",
+    "diagnosis",
+    "hasdiabetes",
+]
+
 DISCLAIMER = (
-    "**Medical disclaimer.** HealthScope is an informational analytics tool. "
+    "**Research use only.** HealthScope is an informational analytics tool. "
     "Its models are trained on a small historical research dataset and must **not** "
     "be used for clinical decision-making, diagnosis, or treatment. Predictions are "
     "statistical estimates, not medical advice. Always consult a qualified healthcare "

@@ -1,0 +1,37 @@
+# Best-effort keep-alive for streamlit Community Cloud apps.
+#
+# IMPORTANT: Streamlit Community Cloud hibernates apps after 12 hours without
+# traffic, and a plain HTTP ping is NOT a guaranteed way to reset that timer.
+# This workflow can help keep an *awake* app awake, but the reliable fix is to
+# host on an always-on platform (see the README) or apply for Streamlit's
+# "good for the world" allowance. Scheduled GitHub Actions are also disabled
+# after 60 days of repository inactivity.
+#
+# To enable: add a repository variable named HEALTHSCOPE_URL
+#   Settings > Secrets and variables > Actions > Variables > New variable
+# with the deployed app URL, e.g. https://healthscope.streamlit.app
+
+name: Keep HealthScope warm
+
+on:
+  schedule:
+    - cron: "0 */8 * * *" # every 8 hours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the app URL
+        env:
+          APP_URL: ${{ vars.HEALTHSCOPE_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "HEALTHSCOPE_URL repository variable is not set - skipping."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" -L --max-time 60 "$APP_URL")
+          echo "GET $APP_URL -> HTTP $code"

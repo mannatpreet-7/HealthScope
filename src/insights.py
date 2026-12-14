@@ -10,7 +10,7 @@ from typing import Dict, List, Sequence
 
 import pandas as pd
 
-from src.config import FEATURES, TARGET
+from src.config import FEATURE_LABELS, FEATURES, TARGET
 
 
 def summary_statistics(df: pd.DataFrame) -> Dict[str, float]:
@@ -97,3 +97,37 @@ def narrative_insights(df: pd.DataFrame) -> List[str]:
     )
 
     return insights
+
+
+def cohort_summary(df: pd.DataFrame) -> Dict[str, float]:
+    """Basic cohort statistics that do not require an outcome column."""
+    return {
+        "n_patients": int(len(df)),
+        "n_features": len(FEATURES),
+        "mean_glucose": float(df["Glucose"].mean()),
+        "mean_bmi": float(df["BMI"].mean()),
+        "mean_age": float(df["Age"].mean()),
+        "median_glucose": float(df["Glucose"].median()),
+    }
+
+
+def feature_insights(df: pd.DataFrame) -> List[str]:
+    """Observations for a cohort that has no outcome column to model against."""
+    stats = cohort_summary(df)
+    missing = df[FEATURES].isna().mean().sort_values(ascending=False)
+    top_missing = missing[missing > 0].head(2)
+
+    out: List[str] = [
+        f"**Cohort size.** {stats['n_patients']:,} records across {stats['n_features']} "
+        f"measurements — mean glucose {stats['mean_glucose']:.0f} mg/dL, mean BMI "
+        f"{stats['mean_bmi']:.1f} kg/m² and mean age {stats['mean_age']:.0f} years.",
+        "**No outcome column.** Without a diabetes label the app explores this cohort "
+        "and scores individual or uploaded records with the bundled model, but it "
+        "cannot train or evaluate a model on this dataset.",
+    ]
+    if len(top_missing):
+        names = ", ".join(
+            f"{FEATURE_LABELS.get(c, c)} ({v * 100:.0f}%)" for c, v in top_missing.items()
+        )
+        out.append(f"**Completeness.** Most often unrecorded: {names}.")
+    return out
